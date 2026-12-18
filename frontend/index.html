@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CivicFix — Spatial Issue Command</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <!-- Full-Viewport Map Canvas -->
+  <div id="map"></div>
+
+  <!-- Left Navigation Rail -->
+  <aside class="nav-rail" aria-label="Primary Navigation">
+    <div class="rail-logo" title="CivicFix Spatial">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+        <path d="M12 2L2 7l10 5 10-5-10-5z"/>
+        <path d="M2 17l10 5 10-5"/>
+        <path d="M2 12l10 5 10-5"/>
+      </svg>
+    </div>
+
+    <nav class="rail-actions">
+      <button type="button" id="navFeed" class="rail-btn active" title="Incident Feed">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/>
+          <circle cx="12" cy="10" r="3"/>
+        </svg>
+      </button>
+
+      <button type="button" id="navReport" class="rail-btn accent" title="Report New Issue">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4">
+          <line x1="12" y1="5" x2="12" y2="19"/>
+          <line x1="5" y1="12" x2="19" y2="12"/>
+        </svg>
+      </button>
+
+      <button type="button" id="navAnalytics" class="rail-btn" title="Analytics Studio">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <line x1="18" y1="20" x2="18" y2="10"/>
+          <line x1="12" y1="20" x2="12" y2="4"/>
+          <line x1="6" y1="20" x2="6" y2="14"/>
+        </svg>
+      </button>
+    </nav>
+
+    <div class="rail-bottom">
+      <button type="button" id="refreshBtn" class="rail-btn" title="Sync Backend">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <polyline points="23 4 23 10 17 10"/>
+          <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/>
+        </svg>
+      </button>
+      <div id="apiDot" class="api-dot" title="Checking API..."></div>
+    </div>
+  </aside>
+
+  <!-- Floating Top HUD Bar -->
+  <header class="top-hud">
+    <div class="hud-search">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <circle cx="11" cy="11" r="8"/>
+        <line x1="21" y1="21" x2="16.65" y2="16.65"/>
+      </svg>
+      <input type="search" id="searchInput" placeholder="Search incidents, roads, reporters..." />
+    </div>
+
+    <div class="hud-stats">
+      <div class="hud-stat">
+        <span class="label">TOTAL</span>
+        <strong id="hudTotal">0</strong>
+      </div>
+      <div class="hud-divider"></div>
+      <div class="hud-stat open">
+        <span class="label">OPEN</span>
+        <strong id="hudOpen">0</strong>
+      </div>
+      <div class="hud-divider"></div>
+      <div class="hud-stat progress">
+        <span class="label">ACTIVE</span>
+        <strong id="hudProgress">0</strong>
+      </div>
+      <div class="hud-divider"></div>
+      <div class="hud-stat resolved">
+        <span class="label">SOLVED</span>
+        <strong id="hudResolved">0</strong>
+      </div>
+    </div>
+  </header>
+
+  <!-- Floating Left Incident Feed -->
+  <section id="feedPanel" class="feed-panel">
+    <div class="feed-header">
+      <div>
+        <h2>Live Incidents</h2>
+        <span id="visibleCount" class="sub-count">0 reports in view</span>
+      </div>
+      <select id="sortBy" class="mini-select" aria-label="Sort">
+        <option value="newest">Newest</option>
+        <option value="upvotes">Top Upvoted</option>
+        <option value="oldest">Oldest</option>
+      </select>
+    </div>
+
+    <!-- Status Segmented Control -->
+    <div class="status-tabs" id="statusTabs">
+      <button type="button" class="tab active" data-status="">All</button>
+      <button type="button" class="tab" data-status="Open">Open</button>
+      <button type="button" class="tab" data-status="In Progress">Active</button>
+      <button type="button" class="tab" data-status="Resolved">Solved</button>
+    </div>
+
+    <!-- Category Filter Chips -->
+    <div class="chip-row" id="categoryChips">
+      <button type="button" class="chip active" data-cat="">All</button>
+      <button type="button" class="chip" data-cat="Pothole">Pothole</button>
+      <button type="button" class="chip" data-cat="Streetlight">Streetlight</button>
+      <button type="button" class="chip" data-cat="Garbage">Garbage</button>
+      <button type="button" class="chip" data-cat="Water Leakage">Water</button>
+      <button type="button" class="chip" data-cat="Drainage">Drainage</button>
+      <button type="button" class="chip" data-cat="Other">Other</button>
+    </div>
+
+    <!-- Scrollable Cards -->
+    <div id="issuesList" class="feed-list"></div>
+  </section>
+
+  <!-- Right Slide-Over Drawer (Report Form OR Incident Inspector) -->
+  <aside id="rightDrawer" class="right-drawer" aria-hidden="true">
+    <div class="drawer-header">
+      <h2 id="drawerTitle">Details</h2>
+      <button type="button" id="closeDrawerBtn" class="icon-close" aria-label="Close">&times;</button>
+    </div>
+    <div id="drawerBody" class="drawer-body"></div>
+  </aside>
+
+  <!-- Analytics Full Overlay -->
+  <div id="analyticsModal" class="analytics-overlay" aria-hidden="true">
+    <div class="analytics-shell">
+      <div class="analytics-header">
+        <div>
+          <h2>Municipal Analytics Studio</h2>
+          <p>Real-time breakdown of reported civic infrastructure issues</p>
+        </div>
+        <button type="button" id="closeAnalyticsBtn" class="icon-close">&times;</button>
+      </div>
+
+      <div class="analytics-kpis">
+        <div class="akpi">
+          <span>Total Incidents</span>
+          <strong id="anTotal">0</strong>
+        </div>
+        <div class="akpi open">
+          <span>Open Queue</span>
+          <strong id="anOpen">0</strong>
+        </div>
+        <div class="akpi progress">
+          <span>In Progress</span>
+          <strong id="anProgress">0</strong>
+        </div>
+        <div class="akpi resolved">
+          <span>Resolution Rate</span>
+          <strong id="anRate">0%</strong>
+        </div>
+      </div>
+
+      <div class="analytics-charts">
+        <div class="chart-panel">
+          <h3>Status Distribution</h3>
+          <div class="chart-box"><canvas id="statusChart"></canvas></div>
+        </div>
+        <div class="chart-panel">
+          <h3>Incidents by Category</h3>
+          <div class="chart-box"><canvas id="categoryChart"></canvas></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Floating Bottom-Right Map Controls -->
+  <div class="map-fab-stack">
+    <button type="button" id="toggleMapTheme" class="fab-btn" title="Toggle Dark/Light Map">◐</button>
+    <button type="button" id="fitBoundsBtn" class="fab-btn" title="Fit All Markers">⤢</button>
+    <button type="button" id="locateMeBtn" class="fab-btn" title="My Location">◎</button>
+  </div>
+
+  <!-- Map Click Hint Pill -->
+  <div class="map-hint-pill" id="mapHintPill">Click anywhere on the map to drop a pin &amp; report</div>
+
+  <!-- Toast Stack -->
+  <div id="toastContainer" class="toast-container" aria-live="polite"></div>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
