@@ -1,4 +1,4 @@
-const API_BASE = "http://localhost:8000/api";
+const API_BASE = "https://civic-reporting-i9vf.onrender.com/api";
 const CATEGORIES = ["Pothole", "Streetlight", "Garbage", "Water Leakage", "Drainage", "Other"];
 
 let map, tileLayer, markersLayer, targetMarker = null;
